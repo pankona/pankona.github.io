@@ -1,7 +1,9 @@
 name: Enable auto-merge for Dependabot PRs
 on:
   pull_request:
-    types: [opened, reopened]
+    # synchronize: Dependabot が rebase し直したときに auto merge を付け直す。
+    # 他の PR のマージで衝突すると auto merge が外れ、opened だけでは二度と付かない
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: write
