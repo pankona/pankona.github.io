@@ -10,7 +10,10 @@ concurrency:
 
 jobs:
   build:
-    if: contains(github.event.issue.labels.*.name, 'article')
+    # 他人が立てた issue では動かさない (あとから title を書き換えられるため)
+    if: >-
+      contains(github.event.issue.labels.*.name, 'article') &&
+      contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     env:
       TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
@@ -49,22 +52,27 @@ jobs:
           cd ./tool/makepr
           go install .
       - name: commit
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          SLUG: ${{ steps.normalizer.outputs.title }}
         run: |
           GITHUB_TOKEN=${TOKEN} articlegen \
-            --issue-num=${{ github.event.issue.number }} \
-            --slug='${{ steps.normalizer.outputs.title }}' \
+            --issue-num="$ISSUE_NUMBER" \
+            --slug="$SLUG" \
             --content-dir=content/posts
-          dprint fmt 'content/posts/${{ steps.normalizer.outputs.title }}/index.md'
+          dprint fmt "content/posts/$SLUG/index.md"
           git config user.email "yosuke.akatsuka@gmail.com"
           git config user.name "pankona"
-          git switch '${{ steps.normalizer.outputs.title }}' || git switch -c '${{ steps.normalizer.outputs.title }}'
-          git add 'content/posts/${{ steps.normalizer.outputs.title }}'
-          git commit -m "add post ${{ steps.normalizer.outputs.title }}"
+          git switch "$SLUG" || git switch -c "$SLUG"
+          git add "content/posts/$SLUG"
+          git commit -m "add post $SLUG"
       - name: push
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          SLUG: ${{ steps.normalizer.outputs.title }}
         # "--force-with-lease" will not fit for upserting
         run: |
-          pr_number="$(gh pr list --author "@me" --head '${{ steps.normalizer.outputs.title }}' --state open --json number --jq 'map(.number)[0]')"
-          git push --set-upstream origin "${{ steps.normalizer.outputs.title }}" --force
-          GITHUB_TOKEN=${TOKEN} makepr --base="main" --head='${{ steps.normalizer.outputs.title }}' --pr_number="${pr_number:=0}" --body="Resolves: ${{ github.event.issue.html_url }}"
+          pr_number="$(gh pr list --author "@me" --head "$SLUG" --state open --json number --jq 'map(.number)[0]')"
+          git push --set-upstream origin "$SLUG" --force
+          GITHUB_TOKEN=${TOKEN} makepr --base="main" --head="$SLUG" --pr_number="${pr_number:=0}" --body="Resolves: $ISSUE_URL"
