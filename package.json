@@ -5,7 +5,7 @@
     "textlint": "textlint"
   },
   "devDependencies": {
-    "textlint": "^16.2.1",
+    "textlint": "^16.2.6",
     "textlint-rule-preset-ja-technical-writing": "^12.1.0"
   }
 }
